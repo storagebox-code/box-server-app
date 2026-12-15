@@ -149,7 +149,13 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         public void onProgressUpdated(int progress, int resid, Object... va) {
             post(()-> {
                 textView.setProgress(progress);
-                if(resid != -1) textView.setText(getContext().getString(resid, va));
+                if(resid != -1) {
+                    // 문구에 넣을 값이 모자라도 앱이 멈추지 않게 (BOX)
+                    String text;
+                    try { text = getContext().getString(resid, va); }
+                    catch (java.util.IllegalFormatException e) { text = getContext().getString(resid).replaceAll("%(\\d+\\$)?[-#+ 0,(]*\\d*(\\.\\d+)?[a-zA-Z]", "").trim(); }
+                    textView.setText(text);
+                }
                 else if(va.length > 0 && va[0] != null)textView.setText((String)va[0]);
                 else textView.setText("");
             });
