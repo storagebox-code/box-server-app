@@ -14,7 +14,9 @@ import net.kdt.pojavlaunch.R;
 import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.extra.ExtraConstants;
 import net.kdt.pojavlaunch.extra.ExtraCore;
+import net.kdt.pojavlaunch.modloaders.ModloaderDownloadListener;
 import net.kdt.pojavlaunch.modloaders.modpacks.api.ModLoader;
+import net.kdt.pojavlaunch.progresskeeper.ProgressKeeper;
 import net.kdt.pojavlaunch.modloaders.modpacks.api.ModrinthApi;
 import net.kdt.pojavlaunch.modloaders.modpacks.api.NotificationDownloadListener;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
@@ -24,6 +26,7 @@ import net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles;
 import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -74,6 +77,7 @@ public final class BoxServer {
         if (cfg == null || sRunning) return;
         sRunning = true;
         PojavApplication.sExecutorService.execute(() -> {
+            ProgressKeeper.submitProgress(SYNC_TASK, 0, R.string.box_syncing);
             try {
                 doSync(activity, cfg);
             } catch (Throwable e) {
@@ -81,6 +85,7 @@ public final class BoxServer {
                 toast(activity, activity.getString(R.string.box_sync_failed, String.valueOf(e.getMessage())));
             } finally {
                 ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
+                ProgressLayout.clearProgress(SYNC_TASK);
                 sRunning = false;
             }
         });
@@ -100,7 +105,7 @@ public final class BoxServer {
         MinecraftProfile existing = LauncherProfiles.mainProfileJson.profiles.get(key);
         String installed = LauncherPreferences.DEFAULT_PREF.getString(PREF_VERSION, "");
 
-        if (existing != null && dest.isDirectory() && version.equals(installed)) {
+        if (existing != null && dest.isDirectory() && version.equals(installed) && loaderReady(existing.lastVersionId)) {
             select(key);
             return; // 이미 최신
         }
@@ -129,11 +134,43 @@ public final class BoxServer {
         else if (mc != null) profile.lastVersionId = mc;
         LauncherProfiles.mainProfileJson.profiles.put(key, profile);
         LauncherProfiles.write();
-        LauncherPreferences.DEFAULT_PREF.edit().putString(PREF_VERSION, version).apply();
         select(key);
 
-        if (loader != null) loader.getDownloadTask(new NotificationDownloadListener(activity, loader)).run();
+        // 모드 로더(Fabric 등) 설치: 실패하면 버전을 저장하지 않아서 다음에 앱을 열 때 다시 시도해요
+        if (loader != null) installLoader(activity, loader);
+        if (!loaderReady(profile.lastVersionId)) throw new IOException(activity.getString(R.string.box_loader_missing, profile.lastVersionId));
+        LauncherPreferences.DEFAULT_PREF.edit().putString(PREF_VERSION, version).apply();
         toast(activity, activity.getString(R.string.box_ready, name));
+    }
+
+    private static final String SYNC_TASK = "box_server_sync";
+
+    /** Fabric·Quilt 는 버전 JSON 이 있어야 실행돼요 (Forge·NeoForge 는 설치 프로그램이 따로 확인해요) */
+    private static boolean loaderReady(String versionId) {
+        if (versionId == null) return false;
+        if (!versionId.startsWith("fabric-loader-") && !versionId.startsWith("quilt-loader-")) return true;
+        return new File(Tools.DIR_HOME_VERSION, versionId + "/" + versionId + ".json").isFile();
+    }
+
+    private static void installLoader(Activity activity, ModLoader loader) throws IOException {
+        ModloaderDownloadListener notify = new NotificationDownloadListener(activity, loader);
+        final Exception[] error = {null};
+        final boolean[] missing = {false};
+        Runnable task = loader.getDownloadTask(new ModloaderDownloadListener() {
+            @Override public void onDownloadFinished(java.io.File f) { notify.onDownloadFinished(f); }
+            @Override public void onDataNotAvailable() { missing[0] = true; }
+            @Override public void onDownloadError(Exception e) { error[0] = e; }
+        });
+        if (task == null) return;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            error[0] = null;
+            missing[0] = false;
+            task.run();
+            if (error[0] == null && !missing[0]) return;
+            try { Thread.sleep(1500L * (attempt + 1)); } catch (InterruptedException ignored) { }
+        }
+        if (missing[0]) throw new IOException(activity.getString(R.string.box_loader_unavailable, loader.getVersionId()));
+        throw new IOException(String.valueOf(error[0] != null ? error[0].getMessage() : "loader"), error[0]);
     }
 
     private static void select(String key) {

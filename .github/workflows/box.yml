@@ -22,6 +22,9 @@ jobs:
         with:
           submodules: "recursive"
 
+      - name: 서버 점검 (앱이 받는 파일·로더 정보가 정상인지)
+        run: ./box/check-server.sh
+
       - name: JDK 21
         uses: actions/setup-java@v3
         with:
