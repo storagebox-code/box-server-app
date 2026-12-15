@@ -13,14 +13,15 @@ echo "② 모드팩: $PACK"
 curl -fsSL "$PACK" -o /tmp/pack.mrpack || { echo "  ✗ 모드팩을 받을 수 없어요"; exit 1; }
 GOT=$(sha1sum /tmp/pack.mrpack | cut -d' ' -f1)
 [ -z "$SHA" ] || [ "$SHA" = "$GOT" ] && echo "  ✓ sha1 일치 ($GOT)" || { echo "  ✗ sha1 다름: pack.json $SHA / 실제 $GOT"; fail=1; }
-DEPS=$(unzip -p /tmp/pack.mrpack modrinth.index.json | python3 -c "import json,sys;d=json.load(sys.stdin)['dependencies'];print(d.get('minecraft',''),d.get('fabric-loader',''),d.get('quilt-loader',''),d.get('forge',''),d.get('neoforge',''))")
-read MC FABRIC QUILT FORGE NEO <<<"$DEPS ' ' ' ' ' '"
+unzip -p /tmp/pack.mrpack modrinth.index.json > /tmp/index.json
+dep() { python3 -c "import json,sys;print(json.load(open('/tmp/index.json'))['dependencies'].get(sys.argv[1],''))" "$1"; }
+MC=$(dep minecraft); FABRIC=$(dep fabric-loader); QUILT=$(dep quilt-loader); FORGE=$(dep forge); NEO=$(dep neoforge)
 echo "③ minecraft $MC / fabric $FABRIC / quilt $QUILT / forge $FORGE / neoforge $NEO"
 curl -fsSL "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json" | python3 -c "import json,sys;v=[x['id'] for x in json.load(sys.stdin)['versions']];print('  ✓ 마인크래프트 버전 있음' if sys.argv[1] in v else '  ✗ 마인크래프트 버전이 없어요')" "$MC"
-if [ -n "${FABRIC// /}" ]; then
+if [ -n "$FABRIC" ]; then
   J=$(curl -fsSL "https://meta.fabricmc.net/v2/versions/loader/$MC/$FABRIC/profile/json") && echo "  ✓ Fabric 로더 정보: $(echo "$J" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')" || { echo "  ✗ Fabric $FABRIC 로더 정보를 받을 수 없어요 (meta.fabricmc.net)"; fail=1; }
 fi
-if [ -n "${QUILT// /}" ]; then
+if [ -n "$QUILT" ]; then
   curl -fsSL "https://meta.quiltmc.org/v3/versions/loader/$MC/$QUILT/profile/json" >/dev/null && echo "  ✓ Quilt 로더 정보" || { echo "  ✗ Quilt 로더 정보를 받을 수 없어요"; fail=1; }
 fi
 exit $fail
