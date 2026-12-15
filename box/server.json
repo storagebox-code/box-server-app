@@ -1,0 +1,6 @@
+{
+  "name": "My Server",
+  "packInfoUrl": "https://example.kr/launcher/mobile/pack.json",
+  "minecraft": "1.21.1",
+  "accent": "#3ddc84"
+}

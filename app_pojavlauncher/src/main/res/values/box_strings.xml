@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BOX 런처 메이커 서버 전용 문구 -->
+<resources>
+    <string name="box_installing">%1$s 모드팩을 설치하고 있어요…</string>
+    <string name="box_updating">%1$s 업데이트를 받고 있어요…</string>
+    <string name="box_ready">%1$s 준비 완료! 게임 시작을 누르고 멀티플레이에서 서버를 고르세요.</string>
+    <string name="box_sync_failed">서버 모드팩을 받지 못했어요: %1$s</string>
+</resources>
