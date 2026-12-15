@@ -1,6 +1,6 @@
 {
-  "name": "My Server",
-  "packInfoUrl": "https://example.kr/launcher/mobile/pack.json",
+  "name": "BOX 테스트 서버",
+  "packInfoUrl": "https://raw.githubusercontent.com/storagebox-code/box-server-app/main/test-pack/pack.json",
   "minecraft": "1.21.1",
   "accent": "#3ddc84"
 }
